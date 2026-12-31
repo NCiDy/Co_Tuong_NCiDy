@@ -18,8 +18,10 @@
   const inside = (r, c) => r >= 0 && r < 10 && c >= 0 && c < 9;
   const inPalace = (r, c, side) => c >= 3 && c <= 5 && (side === 'r' ? r >= 7 && r <= 9 : r >= 0 && r <= 2);
 
-  function pseudo(b, from) {
-    const piece = b[from], side = colorOf(piece), out = [];
+  // Co up: quan up la X (Do) / x (Den), di theo vi tri dang dung. Si, Tuong da lat duoc di khap ban.
+  const roleAt = (i) => START[i];
+  function pseudo(b, from, up) {
+    const side = colorOf(b[from]), hidden = b[from].toUpperCase() === 'X', piece = hidden ? START[from] : b[from], free = up && !hidden, out = [];
     if (!side) return out;
     const r = Math.floor(from / 9), c = from % 9;
     const add = (y, x) => {
@@ -39,12 +41,12 @@
         break;
       }
       case 'A':
-        for (const [dy, dx] of DIAG) if (inPalace(r + dy, c + dx, side)) add(r + dy, c + dx);
+        for (const [dy, dx] of DIAG) if (free || inPalace(r + dy, c + dx, side)) add(r + dy, c + dx);
         break;
       case 'B':
         for (const [dy, dx] of DIAG) {
           const y = r + dy * 2, x = c + dx * 2;
-          if (!inside(y, x) || (side === 'r' ? y < 5 : y > 4)) continue;
+          if (!inside(y, x) || (!free && (side === 'r' ? y < 5 : y > 4))) continue;
           if (b[(r + dy) * 9 + c + dx] === '.') add(y, x);
         }
         break;
@@ -80,11 +82,11 @@
     return out;
   }
 
-  function inCheck(b, side) {
+  function inCheck(b, side, up) {
     const king = b.indexOf(side === 'r' ? 'K' : 'k');
     if (king < 0) return true;
     for (let i = 0; i < 90; i++)
-      if (colorOf(b[i]) === other(side) && pseudo(b, i).includes(king)) return true;
+      if (colorOf(b[i]) === other(side) && pseudo(b, i, up).includes(king)) return true;
     return false;
   }
 
@@ -95,13 +97,13 @@
     return n;
   }
 
-  const legalFrom = (b, from) => {
+  const legalFrom = (b, from, up) => {
     const side = colorOf(b[from]);
-    return pseudo(b, from).filter((to) => !inCheck(apply(b, from, to), side));
+    return pseudo(b, from, up).filter((to) => !inCheck(apply(b, from, to), side, up));
   };
 
-  function hasMove(b, side) {
-    for (let i = 0; i < 90; i++) if (colorOf(b[i]) === side && legalFrom(b, i).length) return true;
+  function hasMove(b, side, up) {
+    for (let i = 0; i < 90; i++) if (colorOf(b[i]) === side && legalFrom(b, i, up).length) return true;
     return false;
   }
 
@@ -123,5 +125,5 @@
     return LETTER[kind] + label + sign + target;
   }
 
-  return { start, other, colorOf, pseudo, inCheck, apply, legalFrom, hasMove, notation };
+  return { roleAt, start, other, colorOf, pseudo, inCheck, apply, legalFrom, hasMove, notation };
 });

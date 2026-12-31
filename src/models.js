@@ -120,12 +120,17 @@ const BEAST = {
 // ---------- Quan co ----------
 const S = 0.45, TOP = 0.2; // ti le linh thu, do cao mat dia
 const lathe = (pts) => new THREE.LatheGeometry(pts.map(([x, y]) => new THREE.Vector2(x, y)), 48);
-export function buildPieces(charTex) {
+export function buildPieces(charTex, theme) {
   const std = (o) => new THREE.MeshStandardMaterial(o);
   const mats = {
     r: { body: new THREE.MeshPhysicalMaterial({ color: '#98060e', roughness: 0.38, metalness: 0.1, clearcoat: 0.55, clearcoatRoughness: 0.2 }), metal: std({ color: '#ffc04d', roughness: 0.27, metalness: 0.95 }), eye: '#ff5a1a' },
     b: { body: new THREE.MeshPhysicalMaterial({ color: '#0c1626', roughness: 0.38, metalness: 0.15, clearcoat: 0.5, clearcoatRoughness: 0.2 }), metal: std({ color: '#c3dcf2', roughness: 0.24, metalness: 0.95 }), eye: '#39c8ff' },
   };
+  if (theme === 'ice') {
+    const gl = (c, a, e, o = {}) => new THREE.MeshPhysicalMaterial(Object.assign({ color: c, roughness: 0.0, metalness: 0, transmission: 1, thickness: 0.35, ior: 1.5, dispersion: 4, attenuationColor: a, attenuationDistance: 0.32, iridescence: 1, iridescenceIOR: 2, iridescenceThicknessRange: [460, 460], specularIntensity: 1, clearcoat: 1, clearcoatRoughness: 0.0, envMapIntensity: 1.5, emissive: e, emissiveIntensity: 0.16 }, o));
+    mats.r.body = gl('#ff5a78', '#e0103c', '#a00020'); mats.r.metal = gl('#ffe9ee', '#ff5a80', '#ff3050', { transmission: 0.82, metalness: 0.12, attenuationDistance: 0.5, iridescenceThicknessRange: [420, 420], emissiveIntensity: 0.1 });
+    mats.b.body = gl('#58b8ff', '#0a62d8', '#003a9a'); mats.b.metal = gl('#eefaff', '#5cc0ff', '#2090ff', { transmission: 0.82, metalness: 0.12, attenuationDistance: 0.5, iridescenceThicknessRange: [380, 380], emissiveIntensity: 0.1 });
+  }
   const disc = clean(lathe([[0, 0], [0.4, 0], [0.45, 0.04], [0.465, 0.1], [0.445, 0.16], [0.4, TOP - 0.004], [0, TOP - 0.004]]));
   const rim = merge([place(new THREE.TorusGeometry(0.415, 0.026, 8, 48), 0, TOP - 0.01, 0, Math.PI / 2), place(new THREE.TorusGeometry(0.447, 0.018, 8, 48), 0, 0.04, 0, Math.PI / 2),
     ...Array.from({ length: 16 }, (_, i) => { const a = (i / 16) * Math.PI * 2; return ell(Math.sin(a) * 0.462, 0.1, Math.cos(a) * 0.462, 0.02, 0.026, 0.02); }), ]), dial = place(new THREE.TorusGeometry(0.285, 0.014, 8, 40), 0, TOP, 0.105, Math.PI / 2);
@@ -147,6 +152,8 @@ export function buildPieces(charTex) {
   geo.X = { m: merge([rim.clone(), place(new THREE.TorusGeometry(0.39, 0.012, 8, 48), 0, TOP, 0, Math.PI / 2)]), e: merge(Array.from({ length: 8 }, (_, i) => { const a = (i * Math.PI) / 4; return ell(Math.sin(a) * 0.415, TOP + 0.02, Math.cos(a) * 0.415, 0.022, 0.018, 0.022); })) };
   const faceX = new THREE.CircleGeometry(0.385, 48).rotateX(-Math.PI / 2).translate(0, TOP + 0.006, 0);
   return {
+    glass(on) { for (const s of 'rb') for (const k of ['body', 'metal']) { const m = mats[s][k]; if (m.userData.tr === undefined) m.userData.tr = m.transmission || 0; if (!m.userData.tr) continue; m.transmission = on ? m.userData.tr : 0; if (!m.userData.c) m.userData.c = m.color.clone(); m.color.copy(on || k === 'body' ? m.userData.c : m.attenuationColor); m.needsUpdate = true; } },
+    dispose() { for (const s of 'rb') { mats[s].body.dispose(); mats[s].metal.dispose(); } disc.dispose(); face.dispose(); faceX.dispose(); Object.values(geo).forEach((g) => { g.m.dispose(); g.e.dispose(); }); },
     mats, geo, disc,
     make(p) {
       const side = p < 'a' ? 'r' : 'b', k = p.toUpperCase(), t = mats[side], g = new THREE.Group();

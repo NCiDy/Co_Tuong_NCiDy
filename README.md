@@ -1,6 +1,6 @@
 # Thủy Mặc Sa Trường
 
-Cờ tướng 3D cho hai người, mỗi người một máy. Mở trang, ấn **Tạo phòng**, gửi link mời cho người kia.
+Cờ tướng và cờ úp 3D cho hai người, mỗi người một máy. Mở trang, ấn **Tạo phòng**, gửi link mời cho người kia.
 
 ## Sửa và dựng lại
 

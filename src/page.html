@@ -61,6 +61,7 @@ h1{font:700 clamp(46px,6.6vw,88px)/1.02 Charm,serif;margin:0 0 .35em;width:auto!
 .box.on{border-color:var(--gold);background:rgba(52,42,18,.78)}
 .box b{font-weight:600;white-space:nowrap}
 .dead{font:19px/1 Boku,serif;display:flex;flex-wrap:wrap;gap:3px 5px;overflow:hidden}
+.dead .up{font:600 15px/22px BeVN,sans-serif;opacity:.85}
 .dead .red{color:#ff8d76}.dead .blk{color:#d2e0e4}
 #foeBox{top:6px}#meBox{bottom:112px}
 #mid{position:absolute;bottom:0;left:0;right:0;padding:8px 10px;display:flex;flex-direction:column;gap:6px}
@@ -110,7 +111,8 @@ body:not(.wide) #demoBar::after{content:none}
     <button id="join">Vào phòng</button>
   </form>
   <p id="menuErr" role="alert"></p>
-  <label class="san">Sân đấu<select id="theme2"><option value="sao">Tinh Hà</option><option value="thuy">Long Cung</option></select></label>
+  <label class="san">Kiểu chơi<select id="kind"><option value="0">Cờ tướng</option><option value="1">Cờ úp</option></select></label>
+  <label class="san">Sân đấu<select id="theme2"><option value="sao">Tinh Hà</option><option value="thuy">Long Cung</option><option value="ice">Pha Lê</option></select></label>
   <div class="pair">
     <button id="demo">Xem hiệu ứng</button>
     <button id="local">Hai người một máy</button>
@@ -125,7 +127,7 @@ body:not(.wide) #demoBar::after{content:none}
     <label>Độ nghiêng<input type="range" id="tilt" min="8" max="89" step="1"></label>
     <div class="two"><button id="camHome">Góc mặc định</button><button id="camTop">Nhìn từ trên</button></div>
     <label>Đồ họa<select id="quality"><option value="0">Thấp</option><option value="1">Vừa</option><option value="2">Cao</option><option value="3">Ultra 4K</option></select></label>
-    <label>Sân đấu<select id="theme"><option value="sao">Tinh Hà</option><option value="thuy">Long Cung</option></select></label>
+    <label>Sân đấu<select id="theme"><option value="sao">Tinh Hà</option><option value="thuy">Long Cung</option><option value="ice">Pha Lê</option></select></label>
   </div>
   <div id="mid">
     <p id="status" role="status"></p>

@@ -5,24 +5,35 @@ import { makeView } from './view.js';
 
 document.fonts.load('40px Boku', '帥仕相俥炮兵將士象馬車砲卒楚河漢界勝和').catch(() => {}).then(() => {
   const $ = (id) => document.getElementById(id);
+  const kindUp = () => $('kind').value === '1';
   const WHO = { r: 'Đỏ', b: 'Đen' };
 
   // ---------- Van co ----------
-  function newGame() {
-    const b = R.start();
-    return { board: b, turn: 'r', moves: [], dead: [], quiet: 0, result: null, seen: [{ key: b.join('') + 'r', check: false }] };
+  // up: co up. truth: quan that o tung o, chi may giu van moi co.
+  function newGame(up = false, truth = null) {
+    const b = R.start(); if (up) b.forEach((p, i) => { if (!'.Kk'.includes(p)) b[i] = p < 'a' ? 'X' : 'x'; });
+    return { up, truth, board: b, turn: 'r', moves: [], dead: [], hid: [], quiet: 0, result: null, seen: [{ key: b.join('') + 'r', check: false }] };
   }
-  function play(G, from, to) {
+  function shuffle() {
+    const s = R.start(), t = s.slice();
+    for (const c of ['r', 'b']) { const at = s.map((p, i) => i).filter((i) => R.colorOf(s[i]) === c && s[i].toUpperCase() !== 'K'), q = at.map((i) => s[i]); for (let i = q.length - 1; i > 0; i--) { const lim = 4294967296 - (4294967296 % (i + 1)); let r; do { r = crypto.getRandomValues(new Uint32Array(1))[0]; } while (r >= lim); const j = r % (i + 1); [q[i], q[j]] = [q[j], q[i]]; } at.forEach((a, k) => { t[a] = q[k]; }); }
+    return t;
+  }
+  const deal = (up) => newGame(up, up ? shuffle() : null);
+  const okPiece = (p, side) => typeof p === 'string' && /^[abnrcp]$/i.test(p) && R.colorOf(p) === side;
+  function play(G, from, to, info = {}) {
     if (G.result || !Number.isInteger(from) || !Number.isInteger(to) || from < 0 || from > 89) return false;
-    const side = G.turn, foe = R.other(side);
-    if (R.colorOf(G.board[from]) !== side || !R.legalFrom(G.board, from).includes(to)) return false;
-    const cap = G.board[to];
-    if (cap !== '.') G.dead.push(cap);
-    G.quiet = cap === '.' ? G.quiet + 1 : 0;
-    G.board = R.apply(G.board, from, to); G.turn = foe; G.moves.push([from, to]);
-    const check = R.inCheck(G.board, foe), key = G.board.join('') + foe;
+    const side = G.turn, foe = R.other(side), up = G.up;
+    if (R.colorOf(G.board[from]) !== side || !R.legalFrom(G.board, from, up).includes(to)) return false;
+    const cap = G.board[to], flip = G.board[from].toUpperCase() === 'X', hid = cap.toUpperCase() === 'X';
+    const rev = flip ? (G.truth ? G.truth[from] : info.rev) : 0, got = hid ? (G.truth ? G.truth[to] : okPiece(info.cap, foe) ? info.cap : cap) : cap;
+    if (flip && !okPiece(rev, side)) return false;
+    if (cap !== '.') { G.dead.push(got); G.hid.push(hid); }
+    G.quiet = cap === '.' && !flip ? G.quiet + 1 : 0;
+    G.board = R.apply(G.board, from, to); if (flip) G.board[to] = rev; G.turn = foe; G.moves.push([from, to, rev, hid ? got : 0]);
+    const check = R.inCheck(G.board, foe, up), key = G.board.join('') + foe;
     G.seen.push({ key, check });
-    if (!R.hasMove(G.board, foe)) { G.result = { win: side, why: check ? 'Chiếu bí' : 'Đối thủ hết nước đi', mate: true }; return true; }
+    if (!R.hasMove(G.board, foe, up)) { G.result = { win: side, why: check ? 'Chiếu bí' : 'Đối thủ hết nước đi', mate: true }; return true; }
     const same = G.seen.map((s, i) => (s.key === key ? i : -1)).filter((i) => i >= 0);
     if (same.length >= 3) { // lap 3 lan: chieu dai thi thua, con lai hoa
       const last = G.seen.length - 1, always = { r: true, b: true };
@@ -44,7 +55,7 @@ document.fonts.load('40px Boku', '帥仕相俥炮兵將士象馬車砲卒楚河�
   }, theme), F = view.FX;
   let skipMate = () => {};
   const mark = () => {
-    const ck = !busy && mode !== 'menu' && mode !== 'demo' && !G.result && R.inCheck(G.board, G.turn);
+    const ck = !busy && mode !== 'menu' && mode !== 'demo' && !G.result && R.inCheck(G.board, G.turn, G.up);
     view.set({ sel, hints, caps: hints.map((i) => G.board[i] !== '.'), last: shown.n && !busy && mode !== 'demo' && mode !== 'menu' ? G.moves[shown.n - 1] : null, check: ck ? G.board.indexOf(G.turn === 'r' ? 'K' : 'k') : null });
     const n = (s) => G.dead.filter((p) => R.colorOf(p) === s).length, play1 = mode !== 'menu' && mode !== 'demo';
     view.world.target.heat = play1 ? Math.min(1, (G.dead.length / 20) ** 1.15) : 0.12; view.world.target.adv = play1 ? Math.max(-1, Math.min(1, (n('b') - n('r')) / 11)) : 0;
@@ -58,7 +69,7 @@ document.fonts.load('40px Boku', '帥仕相俥炮兵將士象馬車砲卒楚河�
   async function animate(from, to, last) {
     const vis = view.vis, m = vis.find((v) => v.i === from && !v.dead), foe = vis.find((v) => v.i === to && !v.dead), dst = view.sq(to);
     if (!m) return;
-    const z0 = m.z, kind = m.p.toUpperCase();
+    const z0 = m.z, hidden = m.p.toUpperCase() === 'X'; let kind = (hidden ? R.roleAt(from) : m.p).toUpperCase();
     if (foe) await F.strike[kind](m, foe, dst, vis);
     else {
       const d = Math.hypot(dst.x - m.x, dst.z - m.z);
@@ -67,6 +78,7 @@ document.fonts.load('40px Boku', '帥仕相俥炮兵將士象馬車砲卒楚河�
     }
     m.i = to; Object.assign(m, dst, { y: 0, sc: 1, sq: 1, spin: 0, tx: 0, tz: 0, hide: false });
     view.sweepDead();
+    if (hidden && last.rev) { await view.reveal(m, last.rev); kind = last.rev.toUpperCase(); }
     if (z0 * dst.z < 0) { view.world.ripple(dst.x, 0, 1); F.Snd.splash(); if (Math.random() < 0.35) view.world.jump(Math.max(-3, Math.min(3, dst.x + 1.5))); }
     if (last.check && !last.mate) await banner(last.turn === 'r' ? '帥' : '將', last.turn === 'b');
     if (last.mate) {
@@ -86,7 +98,7 @@ document.fonts.load('40px Boku', '帥仕相俥炮兵將士象馬車砲卒楚河�
   async function sync() {
     if (busy) return;
     if (shown.round === round && G.moves.length === shown.n + 1 && !document.hidden) {
-      busy = true; const my = ticket, [f, t] = G.moves[shown.n], last = { turn: G.turn, check: R.inCheck(G.board, G.turn), mate: !!(G.result && G.result.mate) };
+      busy = true; const my = ticket, [f, t, rev] = G.moves[shown.n], last = { rev, turn: G.turn, check: R.inCheck(G.board, G.turn, G.up), mate: !!(G.result && G.result.mate) };
       shown.n++; sel = null; hints = []; ui();
       mark(); await animate(f, t, last);
       if (my !== ticket) return;
@@ -121,25 +133,26 @@ document.fonts.load('40px Boku', '帥仕相俥炮兵將士象馬車砲卒楚河�
     else if (a.type === 'yes' && offer && offer.by !== side) { if (offer.kind === 'draw') { G.result = { win: null, why: 'Hai bên đồng ý hòa' }; offer = null; } else fresh(); }
     commit();
   }
-  function fresh() { G = newGame(); round++; offer = null; if (mode === 'net') { hostSide = R.other(hostSide); setSide(hostSide); } }
-  const state = () => ({ t: 'state', round, hostSide, moves: G.moves, result: G.result, offer });
+  function fresh() { G = deal(G.up); round++; offer = null; if (mode === 'net') { hostSide = R.other(hostSide); setSide(hostSide); } }
+  // Gui cho khach: giau quan up ma chu phong an duoc. Ban luu o may chu phong thi giu du.
+  const state = (full) => ({ t: 'state', round, hostSide, up: G.up, truth: full ? G.truth : null, moves: full ? G.moves : G.moves.map((q, i) => ((i % 2 ? 'b' : 'r') === hostSide && q[3] ? [q[0], q[1], q[2], '?'] : q)), result: G.result, offer });
   function commit() { if (mode === 'net') { net.send(state()); save(); } sync(); ui(); }
   const act1 = (a) => { if (mode === 'net' && room.role === 'guest') { net.send({ t: 'act', a }); } else act(mySide(), a); };
 
   function loadState(s) { // khach nhan (hoac chu phong khoi phuc) trang thai
-    const n = newGame();
-    for (const m of Array.isArray(s.moves) ? s.moves : []) if (!Array.isArray(m) || !play(n, m[0], m[1])) break;
+    const up = !!s.up, n = newGame(up, up && room.role === 'host' && Array.isArray(s.truth) && s.truth.length === 90 ? s.truth : null);
+    for (const q of Array.isArray(s.moves) ? s.moves : []) if (!Array.isArray(q) || !play(n, q[0], q[1], { rev: q[2], cap: q[3] })) break;
     if (s.result && typeof s.result.why === 'string' && !n.result) n.result = { win: ['r', 'b'].includes(s.result.win) ? s.result.win : null, why: s.result.why.slice(0, 60) };
     G = n; round = s.round | 0; hostSide = s.hostSide === 'b' ? 'b' : 'r';
     offer = s.offer && ['draw', 'new'].includes(s.offer.kind) && ['r', 'b'].includes(s.offer.by) ? { kind: s.offer.kind, by: s.offer.by } : null;
     setSide(room.role === 'host' ? hostSide : R.other(hostSide));
   }
-  const save = () => { try { localStorage.setItem('tmst', JSON.stringify({ ...room, state: room.role === 'host' ? state() : null, at: Date.now() })); } catch { /* khong luu duoc thi thoi */ } };
+  const save = () => { try { localStorage.setItem('tmst', JSON.stringify({ ...room, state: room.role === 'host' ? state(true) : null, at: Date.now() })); } catch { /* khong luu duoc thi thoi */ } };
   const saved = () => { try { const s = JSON.parse(localStorage.getItem('tmst')); return s && Date.now() - s.at < 864e5 && window.Net.goodCode(s.code) ? s : null; } catch { return null; } };
 
   function enter(role, code, old) {
     mode = 'net'; room = { role, code, token: (old && old.token) || window.Net.newToken() }; link = 'connecting';
-    G = newGame(); round = 0; hostSide = 'r'; offer = null; ended = false; shown.round = -1;
+    G = role === 'host' ? deal(kindUp()) : newGame(); round = 0; hostSide = 'r'; offer = null; ended = false; shown.round = -1;
     if (old && old.state) loadState(old.state); else setSide(role === 'host' ? 'r' : 'b');
     if (net) net.close();
     net = window.Net.open({ role, code, token: room.token, restoring: !!old }, {
@@ -186,9 +199,12 @@ document.fonts.load('40px Boku', '帥仕相俥炮兵將士象馬車砲卒楚河�
   // ---------- Giao dien ----------
   function drawDead() {
     for (const side of ['r', 'b']) {
-      const el = $(side === (mode === 'local' ? 'r' : me) ? 'deadMe' : 'deadFoe'), list = G.dead.filter((p) => R.colorOf(p) !== side);
-      el.textContent = '';
-      for (const p of list) { const s = document.createElement('span'); s.className = p < 'a' ? 'red' : 'blk'; s.textContent = GLYPH[p] === '傌' ? '馬' : GLYPH[p]; el.append(s); }
+      const el = $(side === (mode === 'local' ? 'r' : me) ? 'deadMe' : 'deadFoe'); el.textContent = '';
+      G.dead.forEach((p, i) => { // quan up bi an: chi nguoi an moi thay, choi chung may thi khong hien
+        if (R.colorOf(p) === side) return;
+        const s = document.createElement('span'), secret = G.hid[i] && (mode === 'local' || side !== me || p.toUpperCase() === 'X'); s.className = (p < 'a' ? 'red' : 'blk') + (secret ? ' up' : '');
+        s.textContent = secret ? '?' : GLYPH[p] === '傌' ? '馬' : GLYPH[p]; if (secret) s.title = 'Quân úp'; el.append(s);
+      });
     }
   }
   const btn = (id, on) => { $(id).hidden = !on; };
@@ -208,7 +224,7 @@ document.fonts.load('40px Boku', '帥仕相俥炮兵將士象馬車砲卒楚河�
     else if (net1 && link === 'lost') s = 'Đối thủ mất kết nối. Đang chờ vào lại…';
     else if (net1 && link !== 'joined') s = room.role === 'host' ? 'Gửi link hoặc mã cho bạn của bạn' : 'Đang vào phòng…';
     else if (G.result) s = G.result.why;
-    else { const c = R.inCheck(G.board, G.turn) ? ' Đang bị chiếu!' : ''; s = (mode === 'local' ? `Lượt ${WHO[G.turn]}.` : G.turn === me ? 'Tới lượt bạn.' : 'Chờ đối thủ đi.') + c; }
+    else { const c = R.inCheck(G.board, G.turn, G.up) ? ' Đang bị chiếu!' : ''; s = (mode === 'local' ? `Lượt ${WHO[G.turn]}.` : G.turn === me ? 'Tới lượt bạn.' : 'Chờ đối thủ đi.') + c; }
     $('status').textContent = s;
     $('invite').hidden = !(net1 && room.role === 'host' && link !== 'joined' && link !== 'lost');
     if (net1) $('code').textContent = room.code;
@@ -244,7 +260,7 @@ document.fonts.load('40px Boku', '帥仕相俥炮兵將士象馬車砲卒楚河�
   function pick(i) { // tra ve true neu cu an da dung cho viec di quan
     if (!canPlay() || i === null) { const had = sel !== null; sel = null; hints = []; mark(); return had && i !== null; }
     if (sel !== null && hints.includes(i)) { const a = { type: 'move', n: G.moves.length, from: sel, to: i }; sel = null; hints = []; mark(); act1(a); return true; }
-    if (i !== sel && R.colorOf(G.board[i]) === G.turn) { sel = i; hints = R.legalFrom(G.board, i); F.Snd.lift(); const p = view.sq(i); F.ring(p.x, 0, p.z, 0.95, 0.45, view.TINT[G.turn].hot); if (!hints.length) $('status').textContent = 'Quân này không có nước đi hợp lệ.'; mark(); return true; }
+    if (i !== sel && R.colorOf(G.board[i]) === G.turn) { sel = i; hints = R.legalFrom(G.board, i, G.up); F.Snd.lift(); const p = view.sq(i); F.ring(p.x, 0, p.z, 0.95, 0.45, view.TINT[G.turn].hot); if (!hints.length) $('status').textContent = 'Quân này không có nước đi hợp lệ.'; mark(); return true; }
     sel = null; hints = []; mark(); return G.board[i] !== '.';
   }
   function sliders() { $('rot').value = view.camera.az; $('tilt').value = view.camera.el; }
@@ -252,7 +268,7 @@ document.fonts.load('40px Boku', '帥仕相俥炮兵將士象馬車砲卒楚河�
   $('create').onclick = () => enter('host', window.Net.newCode());
   $('joinForm').onsubmit = (e) => { e.preventDefault(); const c = $('joinCode').value.trim().toUpperCase(); if (window.Net.goodCode(c)) enter('guest', c); else $('menuErr').textContent = 'Mã phòng gồm 6 chữ hoặc số. Kiểm tra lại giúp nhé.'; };
   $('resume').onclick = () => { const s = saved(); if (s) enter(s.role, s.code, s); };
-  $('local').onclick = () => { mode = 'local'; G = newGame(); round++; ended = false; setSide('r'); start(); };
+  $('local').onclick = () => { mode = 'local'; G = deal(kindUp()); round++; ended = false; setSide('r'); start(); };
   $('demo').onclick = () => { mode = 'demo'; G = newGame(); start(); };
   $('copy').onclick = async () => {
     const u = location.origin + location.pathname + '#' + room.code;
