@@ -70,7 +70,7 @@ document.fonts.load('40px Boku', '帥仕相俥炮兵將士象馬車砲卒楚河�
     const vis = view.vis, m = vis.find((v) => v.i === from && !v.dead), foe = vis.find((v) => v.i === to && !v.dead), dst = view.sq(to);
     if (!m) return;
     const z0 = m.z, hidden = m.p.toUpperCase() === 'X'; let kind = (hidden ? R.roleAt(from) : m.p).toUpperCase();
-    if (foe) await F.strike[kind](m, foe, dst, vis);
+    if (foe) { F.wait(0.55).then(() => view.world.cheer(1)); await F.strike[kind](m, foe, dst, vis); }
     else {
       const d = Math.hypot(dst.x - m.x, dst.z - m.z);
       await F.glide(m, dst, 0.2 + d * 0.035, 0.4);
@@ -84,14 +84,14 @@ document.fonts.load('40px Boku', '帥仕相俥炮兵將士象馬車砲卒楚河�
     if (last.mate) {
       const k = view.vis.find((v) => v.p === (last.turn === 'r' ? 'K' : 'k')), at = R.colorOf(m.p) === 'r' ? 'r' : 'b';
       if (!k) return;
-      cinema = F.busyMate = true; $('skip').hidden = false; document.body.classList.add('cinema');
+      cinema = F.busyMate = true; for (let i = 0; i < 5; i++) F.wait(2 + i).then(() => view.world.cheer(1)); $('skip').hidden = false; document.body.classList.add('cinema');
       await Promise.race([F.checkmate({ king: k, killer: kind, win: at, vis: view.vis, world: view.world, cam: view.camera }), new Promise((r) => { skipMate = r; })]);
       cinema = F.busyMate = false; $('skip').hidden = true; document.body.classList.remove('cinema');
     }
   }
   async function banner(ch, red) {
     const b = $('banner'); b.textContent = ch; b.className = red ? '' : 'blk'; b.hidden = false; void b.offsetWidth; b.classList.add('go');
-    F.Snd.drum(); F.st.shake = F.calm ? 0 : 0.35; await F.wait(0.95); b.hidden = true;
+    view.world.cheer(0.8); F.Snd.drum(); F.st.shake = F.calm ? 0 : 0.35; await F.wait(0.95); b.hidden = true;
   }
 
   // Dong bo hinh voi van co: them dung 1 nuoc thi dien, khac thi dat thang.

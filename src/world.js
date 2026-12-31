@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { NOISE, clock, sweep, spirit, TINT } from './models.js';
+import { CROWD, toonMats } from './mascots.js';
 import { board, M } from './art.js';
 
 // ---------- Cac san dau ----------
@@ -269,6 +270,22 @@ void main(){vec3 n=normalize(cross(dFdx(vW),dFdy(vW))),v=normalize(cameraPositio
     const mm = add(mergeGeometries(mt), new THREE.MeshStandardMaterial({ color: '#3f78a0', roughness: 0.8, flatShading: true, emissive: '#052238', emissiveIntensity: 0.6 }), { recv: false }); mm.castShadow = false;
   }
 
+  // Doi linh thu co vu
+  const fans = [], tm = toonMats(0.016), kinds = Object.keys(CROWD), dF = new THREE.Object3D(), spots = [];
+  const gy = TH === 'ice' ? -1.36 : -0.33;
+  if (TH === 'ice') { for (const s of [1, -1]) { for (let i = 0; i < 6; i++) spots.push([s * (6.5 + (i % 2) * 0.75), -4.9 + i * 1.95, 1.45]); for (let i = 0; i < 5; i++) spots.push([-4 + i * 2, s * (7.2 + (i % 2) * 0.6), 1.35]); } }
+  else for (const s of [1, -1]) { for (const z of [-5.2, -3.45, -2.55, 1.85, 2.75, 3.65, 4.55]) spots.push([s * 5.68, z, 0.98]); for (const x of [-4.1, -3, -1.9, -0.8, 0.3, 1.4, 2.5, 3.6]) spots.push([x, s * 6.3, 0.98]); }
+  kinds.forEach((k, n) => {
+    const at = spots.filter((_, i) => (i * 5 + (i / 6 | 0)) % 6 === n); if (!at.length) return; const g = CROWD[k](), a = new THREE.InstancedMesh(g, tm.body, at.length), b = new THREE.InstancedMesh(g, tm.line, at.length); a.castShadow = true; a.frustumCulled = b.frustumCulled = false; root.add(a, b); fans.push({ a, b, at });
+  });
+  let cheer = 0; const danceT = { v: 0 };
+  function dance(dt, cam) {
+    cheer = Math.max(0, cheer - dt * 0.55); danceT.v += dt * (1 + cheer * 1.3); const t = danceT.v, cz = Math.atan2(cam.position.x, cam.position.z);
+    for (const [n, f] of fans.entries()) { f.at.forEach(([x, z, k], i) => {
+      const ph = t * 5 + x * 0.9 + z * 0.7 + n, j = Math.abs(Math.sin(ph)), h = j * (0.1 + 0.55 * cheer), q = 1 - 0.14 * (1 - j) * (0.4 + cheer), face = Math.atan2(-x, -z), d = Math.atan2(Math.sin(cz - face), Math.cos(cz - face));
+      dF.position.set(x, gy + h * k, z); dF.rotation.set(-0.3 * Math.min(1, cam.position.y / 14), face + d * 0.62, Math.sin(ph) * (0.06 + 0.14 * cheer), 'YXZ'); dF.scale.set(k / Math.sqrt(q), k * q, k / Math.sqrt(q)); dF.updateMatrix(); f.a.setMatrixAt(i, dF.matrix); f.b.setMatrixAt(i, dF.matrix); }); f.a.instanceMatrix.needsUpdate = f.b.instanceMatrix.needsUpdate = true; }
+  }
+
   // Sap nua san ben thua
   let chunks = null;
   function collapse(s) {
@@ -287,7 +304,9 @@ void main(){vec3 n=normalize(cross(dFdx(vW),dFdy(vW))),v=normalize(cameraPositio
     U, topM, ripple, jump, clicks, collapse, restore, sky,
     reset() { koiBusy = false; koi.visible = false; lantern.forEach((o) => { o.busy = false; o.l.position.copy(o.base); o.l.scale.setScalar(1); }); },
     target: { heat: 0, adv: 0 }, root, quality(k) { q = k; mist.visible = k > 0; blooms.forEach((b) => { b.count = [130, 230, 330, 330][k]; b.castShadow = k > 1; }); },
+    cheer(v) { cheer = Math.max(cheer, v); },
     update(dt, cam) {
+      dance(dt, cam);
       heat += (this.target.heat - heat) * Math.min(1, dt * 0.7); adv += (this.target.adv - adv) * Math.min(1, dt * 0.9); U.H.value = heat; U.Q.value = adv;
       RP.forEach((r) => { r.z += dt; }); U.L.value *= Math.exp(-5 * dt);
       sky.position.copy(cam.position);

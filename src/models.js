@@ -336,3 +336,4 @@ export function ghostBeast(k, side) { // linh thu phong to cho don ket lieu
   const b = BEAST[k](), t = TINT[side], mat = spirit(t.core, t.mid, t.edge), o = new THREE.Mesh(merge([...b.m, ...b.e]), mat);
   o.userData.mat = mat; return o;
 }
+export { spike, box, place, clean, both };

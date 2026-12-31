@@ -19,6 +19,7 @@ node build.js
 - `src/view.js`: camera và vòng vẽ
 - `src/world.js`: đảo bay, sông, núi
 - `src/models.js`, `src/sculpt.js`, `src/art.js`: quân cờ, linh thú, mặt bàn
+- `src/mascots.js`: đội linh thú cổ vũ
 - `src/fx3d.js`, `src/sound.js`: đòn đánh và âm thanh
 
 Dùng Three.js, PeerJS và các font Yuji Boku, Charm, Be Vietnam Pro.
