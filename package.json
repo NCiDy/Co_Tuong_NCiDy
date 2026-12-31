@@ -1,0 +1,1 @@
+{"name":"co-tuong","private":true,"scripts":{"build":"node build.js"},"dependencies":{"esbuild":"^0.28.2","three":"^0.188.0"}}

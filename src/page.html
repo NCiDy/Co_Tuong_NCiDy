@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Thủy Mặc Sa Trường</title>
+<style>
+/*FONTS*/
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+:root{--ink:#0a1519;--moon:#eaf0e2;--gold:#ecc873;--mist:#a9bfc0;--red:#c5302a}
+html,body{margin:0;height:100%;overflow:hidden;background:linear-gradient(#081218,#2d4244);color:var(--moon);font:500 15px/1.5 BeVN,system-ui,sans-serif}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
+#stage{touch-action:none;opacity:0;transition:opacity 1s}
+.ready #stage{opacity:1}
+#flash{position:fixed;inset:0;pointer-events:none;opacity:0}
+#banner{position:fixed;left:0;right:0;top:50%;height:min(38vh,300px);margin-top:calc(min(38vh,300px)/-2);display:grid;place-items:center;pointer-events:none;font:min(34vh,270px)/1 Boku,serif;color:#ffe9b4;text-shadow:0 0 44px rgba(255,170,60,.85),0 5px 0 rgba(60,0,0,.7);background:linear-gradient(90deg,transparent,rgba(165,16,16,.88) 18%,rgba(196,30,18,.92) 50%,rgba(165,16,16,.88) 82%,transparent);clip-path:polygon(0 14%,100% 0,100% 86%,0 100%)}
+#banner.blk{color:#eefaff;text-shadow:0 0 44px rgba(90,190,255,.9),0 5px 0 rgba(0,10,30,.7);background:linear-gradient(90deg,transparent,rgba(12,44,84,.9) 18%,rgba(20,72,126,.92) 50%,rgba(12,44,84,.9) 82%,transparent)}
+#banner.go{animation:sweep .95s cubic-bezier(.2,.9,.3,1) both}
+@keyframes sweep{0%{transform:scaleX(0) skewX(-20deg);opacity:0}18%{transform:scaleX(1.05) skewX(-4deg);opacity:1}80%{transform:none;opacity:1}100%{transform:scaleY(.05);opacity:0}}
+#skip{position:fixed;right:20px;bottom:20px;z-index:4}
+.cinema #hud{opacity:0;pointer-events:none}.cinema #hud button{pointer-events:none}#hud{transition:opacity .4s}
+#cam{pointer-events:auto;position:absolute;left:18px;bottom:22px;width:214px;padding:12px 14px;background:rgba(8,17,21,.72);display:grid;gap:8px;font-size:14px}
+#cam label{display:grid;gap:1px}#cam input{width:100%;accent-color:var(--gold);height:24px;margin:0}
+#cam .two{display:grid;grid-template-columns:1fr 1fr;gap:7px}#cam button,#cam select{padding:.35em .5em;min-height:36px;font-size:13px}
+select{font:inherit;color:inherit;background:#0c1a1f;border:1px solid rgba(236,200,115,.4);border-radius:3px}
+#camOpen{display:none}
+body.demo:not(.wide) #status{display:none}
+body.demo:not(.wide) #demoBar{background:rgba(8,17,21,.8);padding:8px}
+@media (orientation:portrait){#menu{background:linear-gradient(rgba(6,13,17,.45),rgba(6,13,17,.8) 45%,rgba(6,13,17,.6))!important}}
+.wide #demoBar .grp{gap:6px}#demoBar p{margin:0 0 5px;width:100%;color:#cfdcd9;font-size:14px}.grp{display:flex;flex-wrap:wrap;gap:6px;width:100%}
+body:not(.roomy) #camOpen{display:block}body:not(.roomy) #cam{display:none}body:not(.wide) #cam{left:10px;right:10px;width:auto;bottom:118px;background:rgba(8,17,21,.94);z-index:2}body:not(.roomy).cam #cam{display:grid}
+@media (max-height:560px){.wide #cam{bottom:8px;gap:3px;padding:7px 10px}}
+button,input{font:inherit;color:inherit}
+button{border:1px solid rgba(236,200,115,.4);background:rgba(10,21,25,.72);padding:.6em 1em;border-radius:3px;cursor:pointer;min-height:42px;transition:background .15s,border-color .15s}
+button:hover:not(:disabled){background:rgba(236,200,115,.17);border-color:var(--gold)}
+button:disabled{opacity:.5;cursor:default}
+button.main{background:var(--red);border-color:#f0a27c;color:#fff6e4}
+button.main:hover:not(:disabled){background:#dc4236}
+:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+
+#menu{position:fixed;inset:0;display:flex;flex-direction:column;justify-content:center;padding:24px clamp(24px,9vw,140px);overflow:auto;background:linear-gradient(90deg,rgba(6,13,17,.62),rgba(6,13,17,.18) 60%,transparent)}
+#menu>*{width:min(400px,100%);flex:none}
+h1{font:700 clamp(46px,6.6vw,88px)/1.02 Charm,serif;margin:0 0 .35em;width:auto!important;color:#fff3d0;text-shadow:0 2px 26px rgba(0,0,0,.7);text-wrap:balance;max-width:7em}
+#menu p{margin:0 0 22px;color:#cfdcd9}
+#menu button{width:100%}
+#menu>button{max-width:400px}
+#menu .pair{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:22px}
+#create,#resume{margin-bottom:10px;font-size:17px}
+#joinForm{display:flex;gap:10px}
+#joinForm button{width:auto;white-space:nowrap}
+#joinCode{flex:1;min-width:0;padding:.6em .8em;background:rgba(6,14,17,.75);border:1px solid rgba(169,191,192,.45);border-radius:3px;letter-spacing:.16em;text-transform:uppercase}
+#joinCode::placeholder{letter-spacing:0;text-transform:none;color:#9db1b1}
+#menuErr{color:#ffb39a;min-height:1.5em;margin:6px 0 0!important}
+
+#hud{position:fixed;inset:0;pointer-events:none;display:none}
+.playing #hud{display:block}
+#hud button{pointer-events:auto}
+.box{position:absolute;left:10px;right:10px;padding:7px 12px;background:rgba(8,17,21,.7);border-left:3px solid rgba(169,191,192,.35);transition:border-color .3s,background .3s;height:46px;display:flex;align-items:center;gap:12px;overflow:hidden}
+.box.on{border-color:var(--gold);background:rgba(52,42,18,.78)}
+.box b{font-weight:600;white-space:nowrap}
+.dead{font:19px/1 Boku,serif;display:flex;flex-wrap:wrap;gap:3px 5px;overflow:hidden}
+.dead .red{color:#ff8d76}.dead .blk{color:#d2e0e4}
+#foeBox{top:6px}#meBox{bottom:112px}
+#mid{position:absolute;bottom:0;left:0;right:0;padding:8px 10px;display:flex;flex-direction:column;gap:6px}
+#status{position:absolute;bottom:160px;left:0;right:0;text-align:center;margin:0;text-shadow:0 1px 5px #000,0 0 12px #000}
+.acts{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+.acts button{font-size:14px;padding:.45em .85em}
+.wide .box{left:auto;right:18px;width:min(254px,23vw);height:auto;min-height:96px;flex-direction:column;align-items:flex-start;gap:7px;padding:12px 14px}
+.wide #foeBox{top:22px}.wide #meBox{bottom:22px}
+.wide #mid{left:auto;right:18px;width:min(254px,23vw);top:50%;bottom:auto;transform:translateY(-50%);padding:0;gap:14px}
+.wide #status{position:static;text-align:left;font-size:18px}
+.wide .acts{flex-direction:column}
+.wide .dead{font-size:22px}
+#invite,#ask{pointer-events:auto;background:rgba(8,17,21,.92);border:1px solid rgba(236,200,115,.45);padding:14px 16px;border-radius:3px}
+body:not(.wide) #invite,body:not(.wide) #ask{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(320px,88vw);z-index:2}
+#code{font:600 34px/1.2 BeVN,monospace;letter-spacing:.14em;color:#fff0c2;display:block;margin:2px 0 10px;user-select:all}
+#invite button{width:100%}#ask p{margin:0 0 10px}#ask div{display:flex;gap:8px}#ask button{flex:1}
+#demoBar{pointer-events:auto;display:flex;flex-wrap:wrap;gap:7px;justify-content:center}
+#demoBar button{flex:1 0 20%;padding:.45em .5em}
+.wide #demoBar button{flex:1 0 42%;min-height:36px;font-size:14px}
+body:not(.wide) #demoBar::after{content:none}
+
+#end{position:fixed;inset:0;display:grid;place-items:center;background:radial-gradient(rgba(5,11,14,.86),rgba(5,11,14,.45));z-index:3;animation:in .5s}
+#end>div{text-align:center;padding:20px}
+#seal{width:132px;height:132px;margin:0 auto 18px;display:grid;place-items:center;font:98px/1 Boku,serif;color:#fff1dc;background:var(--red);border-radius:7px;box-shadow:inset 0 0 0 5px var(--red),inset 0 0 0 8px #fff1dc;transform:rotate(-6deg);animation:stamp .45s cubic-bezier(.2,1.6,.4,1)}
+#seal.blk{background:#1c2a31;box-shadow:inset 0 0 0 5px #1c2a31,inset 0 0 0 8px #fff1dc}
+#endTitle{font:700 58px/1.1 Charm,serif;margin:0;color:#fff3d0}
+#endWhy{margin:4px 0 22px;color:#d3dfdc}
+#end .acts{flex-direction:row}
+@keyframes in{from{opacity:0}}
+@keyframes stamp{from{transform:rotate(-14deg) scale(3);opacity:0}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<canvas id="stage" aria-label="Bàn cờ tướng"></canvas>
+<div id="flash" aria-hidden="true"></div>
+<div id="banner" aria-hidden="true" hidden></div>
+<button id="skip" hidden>Bỏ qua</button>
+
+<main id="menu">
+  <h1>Thủy Mặc Sa Trường</h1>
+  <p>Cờ tướng cho hai người, mỗi người một máy. Tạo phòng rồi gửi link cho bạn của bạn.</p>
+  <button id="resume" hidden></button>
+  <button id="create" class="main">Tạo phòng</button>
+  <form id="joinForm">
+    <input id="joinCode" maxlength="6" placeholder="Nhập mã phòng" aria-label="Mã phòng" autocomplete="off" spellcheck="false">
+    <button id="join">Vào phòng</button>
+  </form>
+  <p id="menuErr" role="alert"></p>
+  <div class="pair">
+    <button id="demo">Xem hiệu ứng</button>
+    <button id="local">Hai người một máy</button>
+  </div>
+</main>
+
+<div id="hud">
+  <div class="box" id="foeBox"><b id="foeName"></b><div class="dead" id="deadFoe"></div></div>
+  <div class="box" id="meBox"><b id="meName"></b><div class="dead" id="deadMe"></div></div>
+  <div id="cam">
+    <label>Xoay ngang<input type="range" id="rot" min="-180" max="180" step="1"></label>
+    <label>Độ nghiêng<input type="range" id="tilt" min="8" max="89" step="1"></label>
+    <div class="two"><button id="camHome">Góc mặc định</button><button id="camTop">Nhìn từ trên</button></div>
+    <label>Đồ họa<select id="quality"><option value="0">Thấp</option><option value="1">Vừa</option><option value="2">Cao</option></select></label>
+  </div>
+  <div id="mid">
+    <p id="status" role="status"></p>
+    <div id="invite" hidden>Mã phòng<span id="code"></span><button id="copy" class="main">Chép link mời</button></div>
+    <div id="ask" hidden><p id="askText"></p><div><button id="yes" class="main">Đồng ý</button><button id="no">Từ chối</button></div></div>
+    <div id="demoBar" hidden><p>Đòn ăn quân</p><div class="grp" id="demoHit"></div><p>Đòn chiếu bí</p><div class="grp" id="demoMate"></div></div>
+    <div class="acts">
+      <button id="again" hidden>Ván mới</button>
+      <button id="draw">Xin hòa</button>
+      <button id="resign">Đầu hàng</button>
+      <button id="camOpen" aria-expanded="false" aria-controls="cam">Góc nhìn</button>
+      <button id="sound">Tắt tiếng</button>
+      <button id="leave">Rời bàn</button>
+    </div>
+  </div>
+</div>
+
+<div id="end" role="dialog" aria-labelledby="endTitle" hidden><div>
+  <div id="seal"></div>
+  <h2 id="endTitle"></h2>
+  <p id="endWhy"></p>
+  <div class="acts"><button id="again2" class="main">Ván mới</button><button id="look">Xem lại bàn cờ</button><button id="leave2">Rời bàn</button></div>
+</div></div>
+<!--SCRIPTS-->
+</body>
+</html>
