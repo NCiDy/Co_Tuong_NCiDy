@@ -4,8 +4,9 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { charCanvas } from './art.js';
+import { backCanvas, charCanvas } from './art.js';
 import { buildPieces, clock, makeHorse, makeDragon, makePhoenix, ghostBeast, TINT } from './models.js';
 import { makeFX } from './fx3d.js';
 import { makeWorld } from './world.js';
@@ -14,7 +15,7 @@ const PI = Math.PI, TAU = PI * 2, rad = PI / 180, clamp = (x, a, b) => Math.max(
 export const DEF_EL = 54;
 export const sq = (i) => ({ x: (i % 9) - 4, z: Math.floor(i / 9) - 4.5 });
 
-export function makeView(canvas, on) { // on: { pick(i), hover(i), cam(), quality(q) }
+export function makeView(canvas, on, theme) { // on: { pick(i), hover(i), cam(), quality(q) }
   const R = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
   R.toneMapping = THREE.ACESFilmicToneMapping; R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFShadowMap; R.localClippingEnabled = true;
   const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(33, 1, 0.3, 220);
@@ -22,8 +23,9 @@ export function makeView(canvas, on) { // on: { pick(i), hover(i), cam(), qualit
   const sun = new THREE.DirectionalLight('#ffe3bd', 2.7); sun.position.set(-8, 13, -7); sun.castShadow = true; Object.assign(sun.shadow.camera, { left: -9, right: 9, top: 9, bottom: -9, near: 2, far: 34 }); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.03; scene.add(sun);
   const hemi = new THREE.HemisphereLight('#a9d4ee', '#6a4a3a', 0.85); scene.add(hemi);
   const red = new THREE.PointLight('#ff6a2a', 15, 9, 1.7), blue = new THREE.PointLight('#4ab8ff', 15, 9, 1.7); red.position.set(0, 3.2, 9.4); blue.position.set(0, 3.2, -9.4); scene.add(red, blue);
-  const FX = makeFX(scene), world = makeWorld(scene, R, FX); world.dim = { value: 0 };
-  const tex = {}; for (const p of 'KABNRCPkabnrcp') { const t = new THREE.CanvasTexture(charCanvas(p)); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; tex[p] = t; }
+  const FX = makeFX(scene); let world = makeWorld(scene, R, FX, theme); world.dim = { value: 0 };
+  const tex = {}; for (const p of 'KABNRCPkabnrcp') { const t = new THREE.CanvasTexture(charCanvas(p)); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 16; tex[p] = t; }
+  for (const s of [1, 0]) { const t = new THREE.CanvasTexture(backCanvas(s)); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 16; tex[s ? 'X' : 'x'] = t; }
   const PC = buildPieces(tex), holder = new THREE.Group(); scene.add(holder);
 
   // ---------- Quan ----------
@@ -79,17 +81,22 @@ export function makeView(canvas, on) { // on: { pick(i), hover(i), cam(), qualit
   }
 
   // ---------- Do hoa ----------
-  let quality = 1, comp = null, bloom = null;
+  let sharp = null, quality = 1, comp = null, bloom = null;
+  function setRatio() { // Ultra: luon ve o do phan giai 4K roi thu ve man hinh
+    const dpr = Math.min(devicePixelRatio || 1, 3), long = Math.max(innerWidth, innerHeight); R.setPixelRatio([1, Math.min(Math.max(dpr, 1.25), 1.5), Math.min(Math.max(dpr, 1.5), 2), Math.max(1, Math.min(3840 / long, 4))][quality]);
+  }
   function setQuality(q) {
-    quality = q; const dpr = Math.min(devicePixelRatio || 1, 2); R.setPixelRatio([0.75 * Math.min(dpr, 1.3), Math.min(dpr, 1.35), dpr][q]);
-    R.shadowMap.enabled = q > 0; sun.castShadow = q > 0; const ms = [512, 1024, 2048][q]; sun.shadow.mapSize.set(ms, ms); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; }
+    quality = q; setRatio();
+    R.shadowMap.enabled = q > 0; sun.castShadow = q > 0; const ms = [512, 2048, 4096, 4096][q]; sun.shadow.mapSize.set(ms, ms); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; }
     scene.traverse((o) => { if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach((m) => { m.needsUpdate = true; }); });
-    FX.setDensity([0.45, 0.8, 1.15][q]); world.quality(q); if (comp) comp.dispose(); comp = null;
-    if (q > 0) { comp = new EffectComposer(R, new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: q === 2 ? 4 : 2 })); comp.addPass(new RenderPass(scene, cam)); bloom = new UnrealBloomPass(new THREE.Vector2(4, 4), 0.24, 0.5, 1); comp.addPass(bloom); comp.addPass(new OutputPass()); }
+    FX.setDensity([0.45, 0.8, 1.15, 1.4][q]); world.quality(q); if (comp) comp.dispose(); comp = null;
+    { comp = new EffectComposer(R, new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: q > 1 ? 4 : 2 })); comp.addPass(new RenderPass(scene, cam)); bloom = new UnrealBloomPass(new THREE.Vector2(4, 4), 0.16, 0.4, 1); if (q > 0) comp.addPass(bloom); comp.addPass(new OutputPass());
+      sharp = new ShaderPass({ uniforms: { tDiffuse: { value: null }, px: { value: new THREE.Vector2(1, 1) } }, vertexShader: 'varying vec2 u;void main(){u=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: `uniform sampler2D tDiffuse;uniform vec2 px;varying vec2 u;void main(){vec3 c=texture2D(tDiffuse,u).rgb,b=(texture2D(tDiffuse,u+vec2(px.x,0.)).rgb+texture2D(tDiffuse,u-vec2(px.x,0.)).rgb+texture2D(tDiffuse,u+vec2(0.,px.y)).rgb+texture2D(tDiffuse,u-vec2(0.,px.y)).rgb)*.25;
+ vec3 s=c+clamp((c-b)*.7,-.09,.09);float l=dot(s,vec3(.3,.59,.11));s=mix(vec3(l),s,1.16);s=mix(s,s*s*(3.-2.*s),.28);gl_FragColor=vec4(s,1.);}` }); comp.addPass(sharp); }
     size();
   }
   function size() {
-    W = innerWidth; H = innerHeight; R.setSize(W, H, false); if (comp) { comp.setPixelRatio(R.getPixelRatio()); comp.setSize(W, H); if (bloom && quality === 1) bloom.setSize(W * 0.5, H * 0.5); }
+    W = innerWidth; H = innerHeight; setRatio(); R.setSize(W, H, false); if (comp) { comp.setPixelRatio(R.getPixelRatio()); comp.setSize(W, H); if (sharp) sharp.uniforms.px.value.set(1 / (W * R.getPixelRatio()), 1 / (H * R.getPixelRatio())); if (bloom && quality === 1) bloom.setSize(W * 0.5, H * 0.5); }
     cam.aspect = W / H; cam.setViewOffset(W, H, (ins.r - ins.l) / 2, (ins.b - ins.t) / 2, W, H); cam.updateProjectionMatrix(); FX.pointScale((R.getPixelRatio() * H) / (2 * Math.tan((cam.fov * rad) / 2)));
   }
 
@@ -130,7 +137,7 @@ export function makeView(canvas, on) { // on: { pick(i), hover(i), cam(), qualit
     FX.step(dt); world.update(dt * Math.min(1, FX.st.speed * 1.5), cam); moveCam(dt);
     const t = clock.value, face = Math.atan2(cam.position.x, cam.position.z), dm = world.dim.value, H1 = world.U.H.value, lt = world.U.L.value;
     R.toneMappingExposure = 0.94 * (1 - 0.42 * dm) + lt * 0.35; sun.intensity = 2.3 * (1 - 0.45 * H1) * (1 - 0.6 * dm) + lt * 3; sun.color.setRGB(1, 0.89 - 0.3 * H1, 0.74 - 0.4 * H1); hemi.intensity = 0.55 * (1 - 0.35 * H1);
-    red.intensity = 12 + 20 * H1 + 5 * Math.sin(t * 7) * (0.3 + H1); blue.intensity = 12 + 18 * H1;
+    red.intensity = 3.5 + 20 * H1 + 5 * Math.sin(t * 7) * (0.3 + H1); blue.intensity = 12 + 18 * H1;
     for (const v of vis) {
       const g = v.g, pick = S.sel === v.i && !v.dead; v.face = face; v.lift += ((pick ? 1 : 0) - v.lift) * Math.min(1, dt * 14);
       g.visible = !v.dead && !v.hide && v.split === undefined; if (v.split !== undefined && !v.dead) { if (!v.half) splitPiece(v); for (const h of v.half) { const k = v.split; h.g.position.set(v.x + h.n.x * k * 0.42, v.y - 0, v.z + h.n.z * k * 0.42); h.g.rotation.set(h.n.z * k * 0.55, 0, -h.n.x * k * 0.55); h.g.updateMatrixWorld(); h.plane.set(h.n, 0).applyMatrix4(h.g.matrixWorld); } } else if (v.half) v.half.forEach((h) => { h.g.visible = false; });
@@ -151,7 +158,8 @@ export function makeView(canvas, on) { // on: { pick(i), hover(i), cam(), qualit
   }
 
   return {
-    FX, world, camera, sq,
+    FX, get world() { return world; }, camera, sq,
+    setTheme(t) { const old = world, d = old.dim.value; old.dispose(); FX.reset(); world = makeWorld(scene, R, FX, t); world.dim = { value: d }; world.target = old.target; world.quality(quality); R.compile(scene, cam); },
     get quality() { return quality; }, setQuality(q, manual) { if (manual) auto = false; setQuality(q); },
     insets(i) { ins = i; size(); }, start() { warm(); requestAnimationFrame(frame); },
     set(o) { S = Object.assign(S, o); }, get vis() { return vis; },

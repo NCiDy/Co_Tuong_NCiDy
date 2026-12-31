@@ -36,11 +36,12 @@ document.fonts.load('40px Boku', '帥仕相俥炮兵將士象馬車砲卒楚河�
   let mode = 'menu'; // menu | local | net | demo
   let G = newGame(), round = 0, hostSide = 'r', offer = null, me = 'r', net = null, room = null, link = '';
   let shown = { round: -1, n: 0 }, busy = false, sel = null, hints = [], ended = false, ticket = 0, soundOn = true, cinema = false;
+  let theme = 'sao'; try { theme = localStorage.getItem('tmst-san') || 'sao'; } catch { /* bo qua */ }
   const view = makeView($('stage'), {
     pick, hover(i) { view.set({ hover: i }); $('stage').style.cursor = canPlay() && i !== null && (hints.includes(i) || R.colorOf(G.board[i]) === G.turn) ? 'pointer' : 'default'; },
     cam: sliders, quality(q) { $('quality').value = q; }, skip() { if (cinema) { cinema = false; view.FX.st.speed = 1; skipMate(); } },
     flash(a, c) { const f = $('flash'); f.style.opacity = a > 0.01 ? Math.min(0.55, a) : 0; if (a > 0.01) f.style.background = `rgb(${c})`; },
-  }), F = view.FX;
+  }, theme), F = view.FX;
   let skipMate = () => {};
   const mark = () => {
     const ck = !busy && mode !== 'menu' && mode !== 'demo' && !G.result && R.inCheck(G.board, G.turn);
@@ -276,13 +277,15 @@ document.fonts.load('40px Boku', '帥仕相俥炮兵將士象馬車砲卒楚河�
   $('camHome').onclick = () => view.camera.home(); $('camTop').onclick = () => view.camera.top();
   $('camOpen').onclick = () => { const o = document.body.classList.toggle('cam'); $('camOpen').setAttribute('aria-expanded', o); };
   $('quality').onchange = () => { view.setQuality(+$('quality').value, true); try { localStorage.setItem('tmst-q', $('quality').value); } catch { /* bo qua */ } };
+  const setTheme = (t) => { theme = t; if (busy) snap(); view.setTheme(t); view.put(G.board); mark(); for (const id of ['theme', 'theme2']) $(id).value = t; try { localStorage.setItem('tmst-san', t); } catch { /* bo qua */ } if (mode !== 'demo' && mode !== 'menu') { sync(); ui(); } };
+  for (const id of ['theme', 'theme2']) { $(id).value = theme; if (!$(id).value) $(id).value = 'sao'; $(id).onchange = () => setTheme($(id).value); }
   $('skip').onclick = () => { if (cinema) { cinema = false; skipMate(); } };
 
   addEventListener('resize', layout);
   addEventListener('hashchange', () => { if (mode === 'menu') menu(); });
   document.addEventListener('visibilitychange', () => { if (!document.hidden && shown.n !== G.moves.length && mode !== 'menu' && mode !== 'demo') { snap(); finishUi(); } });
   let q0 = null; try { q0 = localStorage.getItem('tmst-q'); } catch { /* bo qua */ }
-  if (q0 !== null && ['0', '1', '2'].includes(q0)) view.setQuality(+q0, true); else view.setQuality(matchMedia('(pointer: coarse)').matches ? 1 : 2);
+  if (q0 !== null && ['0', '1', '2', '3'].includes(q0)) view.setQuality(+q0, true); else view.setQuality(matchMedia('(pointer: coarse)').matches ? 1 : 2);
   $('quality').value = view.quality; layout(); snap(); menu(); view.camera.menu(true); sliders(); view.start(); document.body.classList.add('ready');
   window.__game = { view, get G() { return G; }, get busy() { return busy; }, get link() { return link; }, get room() { return room; }, demo, pos: (i) => view.project(i) };
 });

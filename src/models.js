@@ -128,12 +128,12 @@ export function buildPieces(charTex) {
   };
   const disc = clean(lathe([[0, 0], [0.4, 0], [0.45, 0.04], [0.465, 0.1], [0.445, 0.16], [0.4, TOP - 0.004], [0, TOP - 0.004]]));
   const rim = merge([place(new THREE.TorusGeometry(0.415, 0.026, 8, 48), 0, TOP - 0.01, 0, Math.PI / 2), place(new THREE.TorusGeometry(0.447, 0.018, 8, 48), 0, 0.04, 0, Math.PI / 2),
-    ...Array.from({ length: 16 }, (_, i) => { const a = (i / 16) * Math.PI * 2; return ell(Math.sin(a) * 0.462, 0.1, Math.cos(a) * 0.462, 0.02, 0.026, 0.02); }), place(new THREE.TorusGeometry(0.285, 0.014, 8, 40), 0, TOP, 0.105, Math.PI / 2)]);
+    ...Array.from({ length: 16 }, (_, i) => { const a = (i / 16) * Math.PI * 2; return ell(Math.sin(a) * 0.462, 0.1, Math.cos(a) * 0.462, 0.02, 0.026, 0.02); }), ]), dial = place(new THREE.TorusGeometry(0.285, 0.014, 8, 40), 0, TOP, 0.105, Math.PI / 2);
   const face = new THREE.CircleGeometry(0.28, 40).rotateX(-Math.PI / 2).translate(0, TOP + 0.004, 0.105);
   const geo = {};
   for (const k of Object.keys(BEAST)) {
     const b = BEAST[k](), yaw = { R: 0.6, N: 0.75, C: 0.45, B: 0.35, A: 0.3, P: 0.5 }[k], M = new THREE.Matrix4().compose(V(0, TOP - 0.02, -0.21), new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), yaw), V(S, S, S));
-    geo[k] = { m: merge([rim.clone(), merge(b.m).applyMatrix4(M)]), e: merge(b.e).applyMatrix4(M) };
+    geo[k] = { m: merge([rim.clone(), dial.clone(), merge(b.m).applyMatrix4(M)]), e: merge(b.e).applyMatrix4(M) };
   }
   { // Tuong: rong cuon quanh vanh quan co
     const pts = [], n = 16;
@@ -142,15 +142,17 @@ export function buildPieces(charTex) {
     const h = dragonHead(), M = new THREE.Matrix4().compose(V(-0.08, 0.55, -0.18), new THREE.Quaternion().setFromEuler(new THREE.Euler(0.25, 0.75, 0)), V(0.52, 0.52, 0.52));
     const c = new THREE.CatmullRomCurve3(pts.map((p) => V(...p))), fins = [];
     for (let i = 4; i < 30; i++) { const p = c.getPoint(i / 31); fins.push(spike([p.x, p.y + 0.03, p.z], [p.x * 1.08, p.y + 0.125, p.z * 1.08], 0.022)); }
-    geo.K = { m: merge([rim.clone(), sweep(pts, [0.012, 0.04, 0.06, 0.066, 0.06, 0.055], { n: 70, seg: 9 }), ...fins, merge(h.m).applyMatrix4(M)]), e: merge(h.e).applyMatrix4(M) };
+    geo.K = { m: merge([rim.clone(), dial.clone(), sweep(pts, [0.012, 0.04, 0.06, 0.066, 0.06, 0.055], { n: 70, seg: 9 }), ...fins, merge(h.m).applyMatrix4(M)]), e: merge(h.e).applyMatrix4(M) };
   }
+  geo.X = { m: merge([rim.clone(), place(new THREE.TorusGeometry(0.39, 0.012, 8, 48), 0, TOP, 0, Math.PI / 2)]), e: merge(Array.from({ length: 8 }, (_, i) => { const a = (i * Math.PI) / 4; return ell(Math.sin(a) * 0.415, TOP + 0.02, Math.cos(a) * 0.415, 0.022, 0.018, 0.022); })) };
+  const faceX = new THREE.CircleGeometry(0.385, 48).rotateX(-Math.PI / 2).translate(0, TOP + 0.006, 0);
   return {
     mats, geo, disc,
     make(p) {
       const side = p < 'a' ? 'r' : 'b', k = p.toUpperCase(), t = mats[side], g = new THREE.Group();
       const eye = std({ color: '#000000', emissive: t.eye, emissiveIntensity: 1.6 });
       const top = std({ map: charTex[p], emissiveMap: charTex[p], emissive: '#ffffff', emissiveIntensity: 0.34, roughness: 0.8, metalness: 0 });
-      for (const [a, m, sh] of [[disc, t.body, 1], [geo[k].m, t.metal, 1], [geo[k].e, eye, 0], [face, top, 0]]) { const o = new THREE.Mesh(a, m); o.castShadow = !!sh; o.receiveShadow = true; g.add(o); }
+      for (const [a, m, sh] of [[disc, t.body, 1], [geo[k].m, t.metal, 1], [geo[k].e, eye, 0], [k === 'X' ? faceX : face, top, 0]]) { const o = new THREE.Mesh(a, m); o.castShadow = !!sh; o.receiveShadow = true; g.add(o); }
       g.userData = { eye, top, dispose() { eye.dispose(); top.dispose(); } };
       return g;
     },

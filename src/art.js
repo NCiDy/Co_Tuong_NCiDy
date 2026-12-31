@@ -24,8 +24,8 @@ const TAU = Math.PI * 2;
 
   // Mat quan co: nen men + chu Han
   function charCanvas(p) {
-    const red = p < 'a', c = document.createElement('canvas'); c.width = c.height = 256;
-    const g = c.getContext('2d'); g.scale(128, 128); g.translate(1, 1);
+    const red = p < 'a', c = document.createElement('canvas'); c.width = c.height = 512;
+    const g = c.getContext('2d'); g.scale(256, 256); g.translate(1, 1);
     const b = g.createRadialGradient(0, -0.2, 0.1, 0, 0, 1);
     (red ? ['#8d1210', '#3d0407'] : ['#1d3a56', '#07101c']).forEach((q, i) => b.addColorStop(i, q));
     g.fillStyle = b; g.fillRect(-1, -1, 2, 2);
@@ -170,8 +170,7 @@ const TAU = Math.PI * 2;
       g.restore();
     };
     const phoenixAt = (cy) => { g.save(); g.translate(4, cy - 0.06); g.scale(0.92, 0.92); g.globalAlpha = 0.75; phoenix(g, '#e6f6f8'); g.restore(); };
-    phoenixAt(1); dragonAt(8, 0.6);
-    g = over;
+    g = over; phoenixAt(1); dragonAt(8, 0.6);
 
     const line = (x0, y0, x1, y1, w) => {
       g.strokeStyle = 'rgba(0,0,0,.5)'; g.lineWidth = w * 1.5; g.beginPath(); g.moveTo(x0 + 0.018, y0 + 0.022); g.lineTo(x1 + 0.018, y1 + 0.022); g.stroke();
@@ -211,7 +210,17 @@ const TAU = Math.PI * 2;
       g.restore();
     }
     base.setTransform(1, 0, 0, 1, 0, 0); base.drawImage(gl, 0, 0);
-    return { map: cv, glow: gl };
+    const bp = document.createElement('canvas'); bp.width = gl.width; bp.height = gl.height; const q = bp.getContext('2d'); q.drawImage(gl, 0, 0); q.globalCompositeOperation = 'source-in'; q.fillStyle = '#fff'; q.fillRect(0, 0, bp.width, bp.height); q.globalCompositeOperation = 'destination-over'; q.fillStyle = '#000'; q.fillRect(0, 0, bp.width, bp.height);
+    return { map: cv, glow: gl, bump: bp };
   }
 
+export function backCanvas(red) { // mat up cua co up
+  const c = document.createElement('canvas'); c.width = c.height = 512; const g = c.getContext('2d'); g.scale(256, 256); g.translate(1, 1);
+  const b = g.createRadialGradient(0, 0, 0.05, 0, 0, 1); (red ? ['#c4281c', '#3a0306'] : ['#2f6fa8', '#040c18']).forEach((q, i) => b.addColorStop(i, q)); g.fillStyle = b; g.fillRect(-1, -1, 2, 2);
+  g.strokeStyle = g.fillStyle = red ? '#ffd873' : '#c9ecff'; g.lineCap = 'round';
+  for (let i = 0; i < 8; i++) { g.save(); g.rotate((i * Math.PI) / 4); g.lineWidth = 0.045; g.beginPath(); for (let a = 0; a < 7.5; a += 0.15) { const r = 0.025 * a; g.lineTo(0.03 + Math.cos(a) * r, -0.68 + Math.sin(a) * r); } g.stroke(); g.lineWidth = 0.03; g.beginPath(); g.moveTo(-0.2, -0.47); g.quadraticCurveTo(0, -0.58, 0.2, -0.47); g.stroke(); g.restore(); }
+  g.lineWidth = 0.035; g.beginPath(); g.arc(0, 0, 0.4, 0, 7); g.stroke(); g.beginPath(); g.arc(0, 0, 0.33, -Math.PI / 2, Math.PI / 2); g.arc(0, 0.165, 0.165, Math.PI / 2, -Math.PI / 2, true); g.arc(0, -0.165, 0.165, Math.PI / 2, -Math.PI / 2); g.fill(); g.lineWidth = 0.02; g.beginPath(); g.arc(0, 0, 0.33, 0, 7); g.stroke();
+  g.beginPath(); g.arc(0, -0.165, 0.055, 0, 7); g.fill(); g.fillStyle = red ? '#7a0b0c' : '#0c2946'; g.beginPath(); g.arc(0, 0.165, 0.055, 0, 7); g.fill();
+  return c;
+}
 export { GLYPH, glyph, charCanvas, board, M };

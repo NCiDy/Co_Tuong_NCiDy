@@ -45,6 +45,7 @@ h1{font:700 clamp(46px,6.6vw,88px)/1.02 Charm,serif;margin:0 0 .35em;width:auto!
 #menu p{margin:0 0 22px;color:#cfdcd9}
 #menu button{width:100%}
 #menu>button{max-width:400px}
+#menu .san{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:14px;margin-top:14px}#menu select{padding:.6em .7em;min-height:42px}
 #menu .pair{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:22px}
 #create,#resume{margin-bottom:10px;font-size:17px}
 #joinForm{display:flex;gap:10px}
@@ -109,6 +110,7 @@ body:not(.wide) #demoBar::after{content:none}
     <button id="join">Vào phòng</button>
   </form>
   <p id="menuErr" role="alert"></p>
+  <label class="san">Sân đấu<select id="theme2"><option value="sao">Tinh Hà</option><option value="thuy">Long Cung</option></select></label>
   <div class="pair">
     <button id="demo">Xem hiệu ứng</button>
     <button id="local">Hai người một máy</button>
@@ -122,7 +124,8 @@ body:not(.wide) #demoBar::after{content:none}
     <label>Xoay ngang<input type="range" id="rot" min="-180" max="180" step="1"></label>
     <label>Độ nghiêng<input type="range" id="tilt" min="8" max="89" step="1"></label>
     <div class="two"><button id="camHome">Góc mặc định</button><button id="camTop">Nhìn từ trên</button></div>
-    <label>Đồ họa<select id="quality"><option value="0">Thấp</option><option value="1">Vừa</option><option value="2">Cao</option></select></label>
+    <label>Đồ họa<select id="quality"><option value="0">Thấp</option><option value="1">Vừa</option><option value="2">Cao</option><option value="3">Ultra 4K</option></select></label>
+    <label>Sân đấu<select id="theme"><option value="sao">Tinh Hà</option><option value="thuy">Long Cung</option></select></label>
   </div>
   <div id="mid">
     <p id="status" role="status"></p>
