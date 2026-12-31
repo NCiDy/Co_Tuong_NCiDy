@@ -1,6 +1,6 @@
 # Thủy Mặc Sa Trường
 
-Cờ tướng và cờ úp 3D cho hai người, mỗi người một máy. Mở trang, ấn **Tạo phòng**, gửi link mời cho người kia.
+Cờ tướng và cờ úp 3D cho hai người, mỗi người một máy, hoặc đánh với máy. Mở trang, ấn **Tạo phòng**, gửi link mời cho người kia.
 
 ## Sửa và dựng lại
 
@@ -14,6 +14,7 @@ node build.js
 ## Mã nguồn
 
 - `src/rules.js`: luật cờ
+- `src/engine.js`, `src/engine.worker.js`: máy đánh cờ, 5 cấp độ
 - `src/net.js`: phòng chơi, nối hai máy bằng PeerJS
 - `src/main.js`, `src/page.html`: ván cờ và giao diện
 - `src/view.js`: camera và vòng vẽ

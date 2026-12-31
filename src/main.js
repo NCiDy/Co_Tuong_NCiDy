@@ -44,7 +44,8 @@ document.fonts.load('40px Boku', '帥仕相俥炮兵將士象馬車砲卒楚河�
   }
 
   // ---------- Trang thai ----------
-  let mode = 'menu'; // menu | local | net | demo
+  let mode = 'menu'; // menu | local | net | demo | ai
+  const LEVELS = ['', 'Tập chơi', 'Dễ', 'Vừa', 'Khó', 'Cao thủ']; let level = 3, brain = null, thinking = 0, askId = 0;
   let G = newGame(), round = 0, hostSide = 'r', offer = null, me = 'r', net = null, room = null, link = '';
   let shown = { round: -1, n: 0 }, busy = false, sel = null, hints = [], ended = false, ticket = 0, soundOn = true, cinema = false;
   let theme = 'sao'; try { theme = localStorage.getItem('tmst-san') || 'sao'; } catch { /* bo qua */ }
@@ -63,6 +64,39 @@ document.fonts.load('40px Boku', '帥仕相俥炮兵將士象馬車砲卒楚河�
   function layout() {
     const W = innerWidth, H = innerHeight, wide = W > H * 1.05; document.body.classList.toggle('wide', wide); document.body.classList.toggle('roomy', wide && W >= 1180);
     view.insets(mode === 'menu' ? { l: wide ? W * 0.3 : 0, r: 0, t: 0, b: wide ? 0 : H * 0.0 } : wide ? { l: W >= 1180 ? 236 : 0, r: Math.min(290, W * 0.26), t: 8, b: 8 } : { l: 0, r: 0, t: 58, b: 168 });
+  }
+
+  // ---------- Danh voi may ----------
+  // Chi dua cho may nhung gi nguoi choi o vi tri do biet: khong bao gio gui G.truth.
+  function publicPool() {
+    const L = { r: [...'AABBNNRRCCPPPPP'], b: [...'aabbnnrrccppppp'] }, ai = R.other(me), out = (p) => { const l = L[R.colorOf(p)], i = l.indexOf(p); if (i >= 0) l.splice(i, 1); };
+    G.moves.forEach((q, i) => { if (q[2]) out(q[2]); if (q[3] && (i % 2 ? 'b' : 'r') === ai && q[3].toUpperCase() !== 'X') out(q[3]); }); return L;
+  }
+  function stopAi() { thinking = 0; if (brain) { brain.terminate(); brain = null; } }
+  function askAi() {
+    if (mode !== 'ai' || thinking || busy || G.result || G.turn === me) return;
+    const id = ++askId, n = G.moves.length, t0 = performance.now(); thinking = id; ui();
+    const done = (r) => { // danh xong thi doi mot nhip cho tu nhien
+      if (thinking !== id) return;
+      setTimeout(() => {
+        if (thinking !== id || mode !== 'ai' || G.moves.length !== n || G.result) return; thinking = 0;
+        let f = r && r.from, t = r && r.to; if (!(f >= 0) || R.colorOf(G.board[f]) !== G.turn || !R.legalFrom(G.board, f, G.up).includes(t)) { const all = []; G.board.forEach((p, i) => { if (R.colorOf(p) === G.turn) R.legalFrom(G.board, i, G.up).forEach((x) => all.push([i, x])); }); [f, t] = all[Math.floor(Math.random() * all.length)]; }
+        act(G.turn, { type: 'move', n, from: f, to: t });
+      }, Math.max(0, 650 - (performance.now() - t0)));
+    };
+    try {
+      if (!brain) { const u = URL.createObjectURL(new Blob([__ENGINE__], { type: 'text/javascript' })); brain = new Worker(u); URL.revokeObjectURL(u); }
+      brain.onmessage = (e) => { if (e.data.id === id) done(e.data.r); }; brain.onerror = () => { brain = null; done(null); };
+      brain.postMessage({ id, o: { board: G.board.join(''), turn: G.turn, up: G.up, level, seen: G.seen, pool: publicPool() } });
+    } catch { done(null); }
+  }
+  const saveAi = () => { try { if (G.result || !G.moves.length) localStorage.removeItem('tmst-may'); else localStorage.setItem('tmst-may', JSON.stringify({ level, me, up: G.up, truth: G.truth, moves: G.moves, at: Date.now() })); } catch { /* khong luu duoc thi thoi */ } };
+  const savedAi = () => { try { const s = JSON.parse(localStorage.getItem('tmst-may')); return s && Date.now() - s.at < 6048e5 && LEVELS[s.level] && s.level > 0 && ['r', 'b'].includes(s.me) && Array.isArray(s.moves) ? s : null; } catch { return null; } };
+  function startAi(old) {
+    mode = 'ai'; round++; ended = false; offer = null;
+    if (old) { level = old.level; me = old.me; G = newGame(!!old.up, old.up ? old.truth : null); for (const q of old.moves) if (!play(G, q[0], q[1], { rev: q[2], cap: q[3] })) break; }
+    else { level = +$('level').value; const s = $('aiSide').value; me = s === 'x' ? (Math.random() < 0.5 ? 'r' : 'b') : s; G = deal(kindUp()); }
+    start(); finishUi();
   }
 
   // ---------- Dien hinh ----------
@@ -115,6 +149,7 @@ document.fonts.load('40px Boku', '帥仕相俥炮兵將士象馬車砲卒楚河�
   let sided = '';
   function setSide(s, force) { me = s; if (s !== sided || force) { sided = s; view.camera.side(s, force); } }
   function finishUi() {
+    setTimeout(askAi, 0);
     if (G.result && !ended) { ended = true; showEnd(); }
     if (!G.result) { ended = false; $('end').hidden = true; }
     mark();
@@ -128,15 +163,15 @@ document.fonts.load('40px Boku', '帥仕相俥炮兵將士象馬車砲卒楚河�
     if (a.type === 'move') { if (side === G.turn && a.n === G.moves.length && play(G, a.from, a.to)) offer = null; }
     else if (a.type === 'resign') { if (!G.result && G.moves.length) { G.result = { win: R.other(side), why: WHO[side] + ' đầu hàng' }; offer = null; } }
     else if (a.type === 'draw') { if (!G.result && G.moves.length && !offer) offer = { kind: 'draw', by: side }; }
-    else if (a.type === 'new') { if (G.result) { if (mode === 'local' || (offer && offer.kind === 'new' && offer.by !== side)) fresh(); else if (!offer) offer = { kind: 'new', by: side }; } }
+    else if (a.type === 'new') { if (G.result) { if (mode === 'local' || mode === 'ai' || (offer && offer.kind === 'new' && offer.by !== side)) fresh(); else if (!offer) offer = { kind: 'new', by: side }; } }
     else if (a.type === 'no') offer = null;
     else if (a.type === 'yes' && offer && offer.by !== side) { if (offer.kind === 'draw') { G.result = { win: null, why: 'Hai bên đồng ý hòa' }; offer = null; } else fresh(); }
     commit();
   }
-  function fresh() { G = deal(G.up); round++; offer = null; if (mode === 'net') { hostSide = R.other(hostSide); setSide(hostSide); } }
+  function fresh() { stopAi(); G = deal(G.up); round++; offer = null; if (mode === 'net') { hostSide = R.other(hostSide); setSide(hostSide); } }
   // Gui cho khach: giau quan up ma chu phong an duoc. Ban luu o may chu phong thi giu du.
   const state = (full) => ({ t: 'state', round, hostSide, up: G.up, truth: full ? G.truth : null, moves: full ? G.moves : G.moves.map((q, i) => ((i % 2 ? 'b' : 'r') === hostSide && q[3] ? [q[0], q[1], q[2], '?'] : q)), result: G.result, offer });
-  function commit() { if (mode === 'net') { net.send(state()); save(); } sync(); ui(); }
+  function commit() { if (mode === 'ai') saveAi(); if (mode === 'net') { net.send(state()); save(); } sync(); ui(); }
   const act1 = (a) => { if (mode === 'net' && room.role === 'guest') { net.send({ t: 'act', a }); } else act(mySide(), a); };
 
   function loadState(s) { // khach nhan (hoac chu phong khoi phuc) trang thai
@@ -164,6 +199,7 @@ document.fonts.load('40px Boku', '帥仕相俥炮兵將士象馬車砲卒楚河�
   }
   function start() { F.Snd.wake(); document.body.classList.add('playing'); $('menu').hidden = true; $('end').hidden = true; layout(); view.camera.menu(false); setSide(me, true); snap(); ui(); }
   function leave() {
+    stopAi(); if (mode === 'ai') $('menuErr').textContent = '';
     if (net) net.close();
     net = null; room = null; mode = 'menu'; link = ''; ticket++; busy = false;
     try { localStorage.removeItem('tmst'); } catch { /* bo qua */ }
@@ -211,9 +247,9 @@ document.fonts.load('40px Boku', '帥仕相俥炮兵將士象馬車砲卒楚河�
   let sure = 0;
   function ui() {
     if (mode === 'menu') return;
-    const net1 = mode === 'net', ready = !net1 || link === 'joined', live = !G.result && (mode === 'local' || net1);
-    $('foeName').textContent = mode === 'local' ? 'Bên Đen' : net1 ? 'Đối thủ · ' + WHO[R.other(me)] : '';
-    $('meName').textContent = mode === 'local' ? 'Bên Đỏ' : net1 ? 'Bạn · ' + WHO[me] : '';
+    const net1 = mode === 'net', ready = !net1 || link === 'joined', ai = mode === 'ai', live = !G.result && (mode === 'local' || ai || net1);
+    $('foeName').textContent = ai ? `Máy ${LEVELS[level]} · ${WHO[R.other(me)]}` : mode === 'local' ? 'Bên Đen' : net1 ? 'Đối thủ · ' + WHO[R.other(me)] : '';
+    $('meName').textContent = mode === 'local' ? 'Bên Đỏ' : net1 || ai ? 'Bạn · ' + WHO[me] : '';
     const mineBottom = mode === 'local' ? 'r' : me;
     $('meBox').classList.toggle('on', live && ready && G.turn === mineBottom); $('foeBox').classList.toggle('on', live && ready && G.turn !== mineBottom);
     let s = '';
@@ -224,7 +260,7 @@ document.fonts.load('40px Boku', '帥仕相俥炮兵將士象馬車砲卒楚河�
     else if (net1 && link === 'lost') s = 'Đối thủ mất kết nối. Đang chờ vào lại…';
     else if (net1 && link !== 'joined') s = room.role === 'host' ? 'Gửi link hoặc mã cho bạn của bạn' : 'Đang vào phòng…';
     else if (G.result) s = G.result.why;
-    else { const c = R.inCheck(G.board, G.turn, G.up) ? ' Đang bị chiếu!' : ''; s = (mode === 'local' ? `Lượt ${WHO[G.turn]}.` : G.turn === me ? 'Tới lượt bạn.' : 'Chờ đối thủ đi.') + c; }
+    else { const c = R.inCheck(G.board, G.turn, G.up) ? ' Đang bị chiếu!' : ''; s = (mode === 'local' ? `Lượt ${WHO[G.turn]}.` : G.turn === me ? 'Tới lượt bạn.' : ai ? 'Máy đang nghĩ…' : 'Chờ đối thủ đi.') + c; }
     $('status').textContent = s;
     $('invite').hidden = !(net1 && room.role === 'host' && link !== 'joined' && link !== 'lost');
     if (net1) $('code').textContent = room.code;
@@ -244,7 +280,7 @@ document.fonts.load('40px Boku', '帥仕相俥炮兵將士象馬車砲卒楚河�
   function showEnd() {
     const w = G.result.win;
     $('seal').textContent = w ? '勝' : '和'; $('seal').className = w === 'b' ? 'blk' : '';
-    $('endTitle').textContent = !w ? 'Hòa cờ' : mode === 'net' ? (w === me ? 'Bạn thắng' : 'Bạn thua') : `${WHO[w]} thắng`;
+    $('endTitle').textContent = !w ? 'Hòa cờ' : mode === 'net' || mode === 'ai' ? (w === me ? 'Bạn thắng' : 'Bạn thua') : `${WHO[w]} thắng`;
     $('endWhy').textContent = G.result.why; $('end').hidden = false; view.camera.free();
     F.Snd.thud();
   }
@@ -252,11 +288,12 @@ document.fonts.load('40px Boku', '帥仕相俥炮兵將士象馬車砲卒楚河�
     const c = location.hash.slice(1).toUpperCase(), s = saved();
     const inv = window.Net.goodCode(c) && !(s && s.code === c);
     $('joinCode').value = inv ? c : ''; $('create').classList.toggle('main', !inv); $('join').classList.toggle('main', inv);
+    const sa = savedAi(); btn('resumeAi', !!sa); if (sa) $('resumeAi').textContent = `Đánh tiếp ván với máy ${LEVELS[sa.level]}`;
     btn('resume', !!s); if (s) $('resume').textContent = `Vào lại phòng ${s.code}`;
     $('menuErr').textContent = '';
   }
 
-  function canPlay() { return (mode === 'local' || (mode === 'net' && link === 'joined' && G.turn === me)) && !busy && !G.result && shown.n === G.moves.length; }
+  function canPlay() { return (mode === 'local' || ((mode === 'ai' || (mode === 'net' && link === 'joined')) && G.turn === me)) && !busy && !G.result && shown.n === G.moves.length; }
   function pick(i) { // tra ve true neu cu an da dung cho viec di quan
     if (!canPlay() || i === null) { const had = sel !== null; sel = null; hints = []; mark(); return had && i !== null; }
     if (sel !== null && hints.includes(i)) { const a = { type: 'move', n: G.moves.length, from: sel, to: i }; sel = null; hints = []; mark(); act1(a); return true; }
@@ -268,7 +305,10 @@ document.fonts.load('40px Boku', '帥仕相俥炮兵將士象馬車砲卒楚河�
   $('create').onclick = () => enter('host', window.Net.newCode());
   $('joinForm').onsubmit = (e) => { e.preventDefault(); const c = $('joinCode').value.trim().toUpperCase(); if (window.Net.goodCode(c)) enter('guest', c); else $('menuErr').textContent = 'Mã phòng gồm 6 chữ hoặc số. Kiểm tra lại giúp nhé.'; };
   $('resume').onclick = () => { const s = saved(); if (s) enter(s.role, s.code, s); };
-  $('local').onclick = () => { mode = 'local'; G = deal(kindUp()); round++; ended = false; setSide('r'); start(); };
+  $('local').onclick = () => { stopAi(); mode = 'local'; G = deal(kindUp()); round++; ended = false; setSide('r'); start(); };
+  $('vsAi').onclick = () => { try { localStorage.setItem('tmst-cap', $('level').value); } catch { /* bo qua */ } startAi(); };
+  $('resumeAi').onclick = () => { const s = savedAi(); if (s) startAi(s); };
+  try { const l = localStorage.getItem('tmst-cap'); if (l && LEVELS[+l]) $('level').value = l; } catch { /* bo qua */ }
   $('demo').onclick = () => { mode = 'demo'; G = newGame(); start(); };
   $('copy').onclick = async () => {
     const u = location.origin + location.pathname + '#' + room.code;
@@ -303,5 +343,5 @@ document.fonts.load('40px Boku', '帥仕相俥炮兵將士象馬車砲卒楚河�
   let q0 = null; try { q0 = localStorage.getItem('tmst-q'); } catch { /* bo qua */ }
   if (q0 !== null && ['0', '1', '2', '3'].includes(q0)) view.setQuality(+q0, true); else view.setQuality(matchMedia('(pointer: coarse)').matches ? 1 : 2);
   $('quality').value = view.quality; layout(); snap(); menu(); view.camera.menu(true); sliders(); view.start(); document.body.classList.add('ready');
-  window.__game = { view, get G() { return G; }, get busy() { return busy; }, get link() { return link; }, get room() { return room; }, demo, pos: (i) => view.project(i) };
+  window.__game = { view, publicPool, get me() { return me; }, get thinking() { return thinking; }, get G() { return G; }, get busy() { return busy; }, get link() { return link; }, get room() { return room; }, demo, pos: (i) => view.project(i) };
 });

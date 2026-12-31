@@ -39,20 +39,21 @@ button.main{background:var(--red);border-color:#f0a27c;color:#fff6e4}
 button.main:hover:not(:disabled){background:#dc4236}
 :focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 
-#menu{position:fixed;inset:0;display:flex;flex-direction:column;justify-content:center;padding:24px clamp(24px,9vw,140px);overflow:auto;background:linear-gradient(90deg,rgba(6,13,17,.62),rgba(6,13,17,.18) 60%,transparent)}
+#menu{position:fixed;inset:0;display:flex;flex-direction:column;justify-content:safe center;padding:24px clamp(24px,9vw,140px);overflow:auto;background:linear-gradient(90deg,rgba(6,13,17,.62),rgba(6,13,17,.18) 60%,transparent)}
 #menu>*{width:min(400px,100%);flex:none}
 h1{font:700 clamp(46px,6.6vw,88px)/1.02 Charm,serif;margin:0 0 .35em;width:auto!important;color:#fff3d0;text-shadow:0 2px 26px rgba(0,0,0,.7);text-wrap:balance;max-width:7em}
 #menu p{margin:0 0 22px;color:#cfdcd9}
 #menu button{width:100%}
 #menu>button{max-width:400px}
-#menu .san{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:14px;margin-top:14px}#menu select{padding:.6em .7em;min-height:42px}
-#menu .pair{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:22px}
+#menu .ai{display:grid;grid-template-columns:1fr 1fr;gap:8px}#menu .ai button{grid-column:1/-1;font-size:17px;border-color:var(--gold)}#menu .ai select{min-width:0;width:100%}#resumeAi{margin-bottom:8px}
+#menu .san{display:grid;grid-template-columns:76px 1fr;align-items:center;gap:14px;margin-top:9px}#menu select{padding:.6em .7em;min-height:42px}
+#menu .pair{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
 #create,#resume{margin-bottom:10px;font-size:17px}
 #joinForm{display:flex;gap:10px}
 #joinForm button{width:auto;white-space:nowrap}
 #joinCode{flex:1;min-width:0;padding:.6em .8em;background:rgba(6,14,17,.75);border:1px solid rgba(169,191,192,.45);border-radius:3px;letter-spacing:.16em;text-transform:uppercase}
 #joinCode::placeholder{letter-spacing:0;text-transform:none;color:#9db1b1}
-#menuErr{color:#ffb39a;min-height:1.5em;margin:6px 0 0!important}
+#menuErr{color:#ffb39a;margin:6px 0!important}#menuErr:empty{margin:4px 0!important}
 
 #hud{position:fixed;inset:0;pointer-events:none;display:none}
 .playing #hud{display:block}
@@ -103,7 +104,7 @@ body:not(.wide) #demoBar::after{content:none}
 
 <main id="menu">
   <h1>Thủy Mặc Sa Trường</h1>
-  <p>Cờ tướng cho hai người, mỗi người một máy. Tạo phòng rồi gửi link cho bạn của bạn.</p>
+  <p>Tạo phòng gửi link cho bạn của bạn, hoặc thử sức với máy.</p>
   <button id="resume" hidden></button>
   <button id="create" class="main">Tạo phòng</button>
   <form id="joinForm">
@@ -111,6 +112,10 @@ body:not(.wide) #demoBar::after{content:none}
     <button id="join">Vào phòng</button>
   </form>
   <p id="menuErr" role="alert"></p>
+  <button id="resumeAi" hidden></button>
+  <div class="ai"><button id="vsAi">Đánh với máy</button>
+    <select id="level" aria-label="Độ khó"><option value="1">Tập chơi</option><option value="2">Dễ</option><option value="3" selected>Vừa</option><option value="4">Khó</option><option value="5">Cao thủ</option></select>
+    <select id="aiSide" aria-label="Bạn cầm quân"><option value="r">Cầm Đỏ, đi trước</option><option value="b">Cầm Đen, đi sau</option><option value="x">Ngẫu nhiên</option></select></div>
   <label class="san">Kiểu chơi<select id="kind"><option value="0">Cờ tướng</option><option value="1">Cờ úp</option></select></label>
   <label class="san">Sân đấu<select id="theme2"><option value="sao">Tinh Hà</option><option value="thuy">Long Cung</option><option value="ice">Pha Lê</option></select></label>
   <div class="pair">
